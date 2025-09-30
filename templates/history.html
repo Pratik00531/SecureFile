@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="history-container">
+        <h2 class="text-center history-title">File History</h2>
+
+        {% if messages %}
+        <div class="alert alert-dismissible fade show" role="alert">
+            {% for message in messages %}
+                <div class="alert {% if message.tags %}alert-{{ message.tags }}{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Navigation tabs -->
+        <div class="nav-tabs-container">
+            <ul class="nav nav-tabs" id="historyTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="encrypted-tab" data-bs-toggle="tab" data-bs-target="#encrypted" type="button" role="tab" aria-controls="encrypted" aria-selected="true">
+                        <i class="fas fa-lock"></i> Encrypted Files
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="decrypted-tab" data-bs-toggle="tab" data-bs-target="#decrypted" type="button" role="tab" aria-controls="decrypted" aria-selected="false">
+                        <i class="fas fa-unlock"></i> Decrypted Files
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Tab content -->
+        <div class="tab-content" id="historyTabContent">
+            <!-- Encrypted Files Tab -->
+            <div class="tab-pane fade show active" id="encrypted" role="tabpanel" aria-labelledby="encrypted-tab">
+                <div class="table-container">
+                    {% if encrypt_history %}
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>File Name</th>
+                                    <th>Encryption Method</th>
+                                    <th>Date & Time</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in encrypt_history %}
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-file-alt"></i>
+                                        {{ record.filename }}
+                                    </td>
+                                    <td>
+                                        <span class="method-badge method-{{ record.encryption_method|lower|slice:":3" }}">
+                                            {{ record.encryption_method }}
+                                        </span>
+                                    </td>
+                                    <td>{{ record.timestamp|date:"M d, Y H:i" }}</td>
+                                    <td>
+                                        <div class="action-buttons">
+                                            {% if record.encrypted_file %}
+                                                <a href="/file_crypto/download/{{ record.id }}/" class="btn btn-download btn-sm" title="Download">
+                                                    <i class="fas fa-download"></i> Download
+                                                </a>
+                                                <button class="btn btn-decrypt btn-sm" onclick="showDecryptModal({{ record.id }}, '{{ record.filename|escapejs }}', '{{ record.encryption_method|escapejs }}')" title="Decrypt">
+                                                    <i class="fas fa-unlock"></i> Decrypt
+                                                </button>
+                                            {% else %}
+                                                <span class="text-muted">File not available</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-lock fa-3x"></i>
+                            <h4>No encrypted files yet</h4>
+                            <p>Start by encrypting some files to see them here.</p>
+                            <a href="/file_crypto/encrypt/" class="btn btn-primary">Encrypt Files</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Decrypted Files Tab -->
+            <div class="tab-pane fade" id="decrypted" role="tabpanel" aria-labelledby="decrypted-tab">
+                <div class="table-container">
+                    {% if decrypt_history %}
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>File Name</th>
+                                    <th>Decryption Method</th>
+                                    <th>Date & Time</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for record in decrypt_history %}
+                                <tr>
+                                    <td>
+                                        <i class="fas fa-file-alt"></i>
+                                        {{ record.filename }}
+                                    </td>
+                                    <td>
+                                        <span class="method-badge method-{{ record.encryption_method|lower|slice:":3" }}">
+                                            {{ record.encryption_method }}
+                                        </span>
+                                    </td>
+                                    <td>{{ record.timestamp|date:"M d, Y H:i" }}</td>
+                                    <td>
+                                        <div class="action-buttons">
+                                            {% if record.decrypted_file %}
+                                                <a href="/file_crypto/download_decrypted/{{ record.id }}/" class="btn btn-download btn-sm" title="Download Decrypted File">
+                                                    <i class="fas fa-download"></i> Download
+                                                </a>
+                                                <span class="status-badge status-success">
+                                                    <i class="fas fa-check-circle"></i> Available
+                                                </span>
+                                            {% else %}
+                                                <span class="status-badge status-success">
+                                                    <i class="fas fa-check-circle"></i> Successfully Decrypted
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-unlock fa-3x"></i>
+                            <h4>No decrypted files yet</h4>
+                            <p>Decrypt some files to see the history here.</p>
+                            <a href="/file_crypto/decrypt/" class="btn btn-secondary">Decrypt Files</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Decrypt Modal -->
+<div class="modal fade" id="decryptModal" tabindex="-1" aria-labelledby="decryptModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="decryptModalLabel">Decrypt File</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="decryptForm">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">File Name:</label>
+                        <p id="decryptFileName" class="file-name-display"></p>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Encryption Method:</label>
+                        <p id="decryptMethod" class="method-display"></p>
+                    </div>
+                    <div class="mb-3" id="passwordSection">
+                        <label for="decryptPassword" class="form-label">Enter Password:</label>
+                        <input type="password" class="form-control" id="decryptPassword" name="password" placeholder="Enter decryption password">
+                        <small class="form-text text-muted">Leave empty for RSA-only encryption</small>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmDecrypt">Decrypt File</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.history-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.history-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #333;
+    margin-bottom: 30px;
+}
+
+.nav-tabs-container {
+    margin-bottom: 0;
+}
+
+.nav-tabs {
+    border-bottom: 2px solid #dee2e6;
+    margin-bottom: 20px;
+}
+
+.nav-tabs .nav-link {
+    color: #666;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 12px 20px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.nav-tabs .nav-link:hover {
+    border-color: #007bff;
+    color: #007bff;
+}
+
+.nav-tabs .nav-link.active {
+    color: #007bff;
+    border-bottom-color: #007bff;
+    background: none;
+}
+
+.table-container {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.table {
+    margin-bottom: 0;
+}
+
+.table thead th {
+    background: #f8f9fa;
+    border-bottom: 2px solid #dee2e6;
+    font-weight: 600;
+    color: #495057;
+    padding: 15px;
+}
+
+.table tbody td {
+    padding: 15px;
+    vertical-align: middle;
+    border-top: 1px solid #dee2e6;
+}
+
+.table tbody tr:hover {
+    background-color: #f8f9fa;
+}
+
+.method-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.method-aes {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.method-rsa {
+    background: #f3e5f5;
+    color: #7b1fa2;
+}
+
+.method-blo {
+    background: #e8f5e8;
+    color: #388e3c;
+}
+
+.method-hyb {
+    background: #fff3e0;
+    color: #f57c00;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.status-success {
+    background: #e8f5e8;
+    color: #388e3c;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-download {
+    background: #28a745;
+    border-color: #28a745;
+    color: white;
+}
+
+.btn-download:hover {
+    background: #218838;
+    border-color: #1e7e34;
+    color: white;
+}
+
+.btn-decrypt {
+    background: #ffc107;
+    border-color: #ffc107;
+    color: #212529;
+}
+
+.btn-decrypt:hover {
+    background: #e0a800;
+    border-color: #d39e00;
+    color: #212529;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #6c757d;
+}
+
+.empty-state i {
+    color: #dee2e6;
+    margin-bottom: 20px;
+}
+
+.empty-state h4 {
+    margin-bottom: 10px;
+    color: #495057;
+}
+
+.file-name-display, .method-display {
+    background: #f8f9fa;
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.modal-content {
+    border-radius: 10px;
+    border: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+
+.modal-header {
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+    border-radius: 10px 10px 0 0;
+}
+
+.modal-title {
+    font-weight: 600;
+    color: #495057;
+}
+
+@media (max-width: 768px) {
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .action-buttons .btn {
+        width: 100%;
+        margin-bottom: 4px;
+    }
+    
+    .table-responsive {
+        border: none;
+    }
+}
+</style>
+
+<script>
+let currentFileId = null;
+
+function showDecryptModal(fileId, fileName, method) {
+    currentFileId = fileId;
+    document.getElementById('decryptFileName').textContent = fileName;
+    document.getElementById('decryptMethod').textContent = method;
+    
+    // Hide password section for RSA-only encryption
+    const passwordSection = document.getElementById('passwordSection');
+    if (method === 'RSA') {
+        passwordSection.style.display = 'none';
+    } else {
+        passwordSection.style.display = 'block';
+    }
+    
+    const modal = new bootstrap.Modal(document.getElementById('decryptModal'));
+    modal.show();
+}
+
+document.getElementById('confirmDecrypt').addEventListener('click', function() {
+    if (!currentFileId) return;
+    
+    const password = document.getElementById('decryptPassword').value;
+    const button = this;
+    const originalText = button.textContent;
+    
+    button.textContent = 'Decrypting...';
+    button.disabled = true;
+    
+    const formData = new FormData();
+    formData.append('password', password);
+    formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+    
+    fetch(`/file_crypto/decrypt_from_history/${currentFileId}/`, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success') {
+            alert(data.message);
+            
+            // Automatically download the file if download URL is provided
+            if (data.download_url) {
+                const downloadLink = document.createElement('a');
+                downloadLink.href = data.download_url;
+                downloadLink.download = '';
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+            }
+            
+            bootstrap.Modal.getInstance(document.getElementById('decryptModal')).hide();
+            location.reload(); // Refresh to show updated history
+        } else {
+            alert(data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred during decryption.');
+    })
+    .finally(() => {
+        button.textContent = originalText;
+        button.disabled = false;
+    });
+});
+
+// Reset modal when hidden
+document.getElementById('decryptModal').addEventListener('hidden.bs.modal', function() {
+    document.getElementById('decryptPassword').value = '';
+    currentFileId = null;
+});
+</script>
+
+{% endblock %}
